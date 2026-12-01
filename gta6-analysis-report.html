@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where the Frame Goes</title>
+<style>
+:root{
+  --bg:#fbfaf7; --panel:#ffffff; --ink:#1d2127; --muted:#5d6670; --line:#dcd8cf;
+  --accent:#1f5f8b; --accent2:#b4572a; --good:#2f7a4d; --warn:#b07a12; --bad:#a63a3a;
+  --c1:#1f5f8b; --c2:#b4572a; --c3:#4f8a5b; --c4:#8a6bb0; --c5:#b0893a; --c6:#7b8794;
+  --code:#f1eee7;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181c; --panel:#1c2026; --ink:#e7e4dc; --muted:#a2a9b0; --line:#323943;
+    --accent:#6aa9d6; --accent2:#e0905f; --good:#6fbf8a; --warn:#d8aa4a; --bad:#e07878;
+    --c1:#6aa9d6; --c2:#e0905f; --c3:#7cc08a; --c4:#b79ad8; --c5:#d8b45f; --c6:#98a3b0;
+    --code:#242a31;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181c; --panel:#1c2026; --ink:#e7e4dc; --muted:#a2a9b0; --line:#323943;
+  --accent:#6aa9d6; --accent2:#e0905f; --good:#6fbf8a; --warn:#d8aa4a; --bad:#e07878;
+  --c1:#6aa9d6; --c2:#e0905f; --c3:#7cc08a; --c4:#b79ad8; --c5:#d8b45f; --c6:#98a3b0; --code:#242a31;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.65 Georgia,"Iowan Old Style","Palatino Linotype",serif;}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 80px}
+header{padding:56px 0 24px;border-bottom:1px solid var(--line);margin-bottom:28px}
+header .kicker{font:600 12px/1 system-ui,Segoe UI,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:2.3rem;line-height:1.15;margin:.5rem 0 .6rem;font-weight:700}
+header p{color:var(--muted);margin:.2rem 0;font-size:.98rem}
+h2{font-size:1.5rem;margin:2.6rem 0 .6rem;padding-top:.4rem;border-top:1px solid var(--line);line-height:1.25}
+h3{font-size:1.1rem;margin:1.6rem 0 .3rem;font-family:system-ui,Segoe UI,sans-serif}
+p{margin:.7rem 0}
+a{color:var(--accent)}
+code{font:.88em ui-monospace,Consolas,Menlo,monospace;background:var(--code);padding:.08em .35em;border-radius:4px}
+.sans{font-family:system-ui,Segoe UI,sans-serif}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font:.88rem/1.45 system-ui,Segoe UI,sans-serif;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.callout{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:.9rem 1.1rem;margin:1.2rem 0;font-family:system-ui,Segoe UI,sans-serif;font-size:.95rem}
+.callout.warn{border-left-color:var(--warn)} .callout.bad{border-left-color:var(--bad)} .callout.good{border-left-color:var(--good)}
+.callout b.t{display:block;margin-bottom:.2rem}
+figure{margin:1.6rem 0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 12px 10px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:.82rem/1.45 system-ui,Segoe UI,sans-serif;color:var(--muted);margin-top:8px}
+svg text{font-family:system-ui,Segoe UI,sans-serif;fill:var(--ink)}
+svg .m{fill:var(--muted)}
+svg .box{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+.summary li{margin:.5rem 0}
+.tag{display:inline-block;font:600 .72rem/1 system-ui,sans-serif;padding:.22rem .45rem;border-radius:4px;border:1px solid var(--line);color:var(--muted);vertical-align:middle}
+.tag.ok{color:var(--good);border-color:var(--good)} .tag.no{color:var(--bad);border-color:var(--bad)} .tag.mid{color:var(--warn);border-color:var(--warn)}
+nav.toc{font:.9rem/1.7 system-ui,Segoe UI,sans-serif;columns:2;margin:1rem 0 0;padding:0;list-style:none}
+nav.toc a{text-decoration:none}
+.foot{margin-top:3rem;color:var(--muted);font:.85rem/1.5 system-ui,sans-serif}
+@media (max-width:620px){h1{font-size:1.8rem} nav.toc{columns:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Analysis report · 2026-12-01</div>
+  <h1>Where the frame goes, and how to track what the CPU writes</h1>
+  <p>The VIcious-arskellius rewrite, the executable analysis, the VM traces and the home-PC profile.</p>
+  <p>Machines: home PC (i5-14400F, RTX 3050 6 GB, 16 GB RAM) and a disposable cloud VM (16 vCPU Xeon 2.2 GHz, 64 GB, NVIDIA L4). Everything is measured unless marked <em>inference</em>.</p>
+  <nav class="toc">
+    <a href="#s1">1 · Summary</a><a href="#s2">2 · Background and goal</a>
+    <a href="#s3">3 · Repository work</a><a href="#s4">4 · Method</a>
+    <a href="#s5">5 · Static analysis</a><a href="#s6">6 · Traces on the VM</a>
+    <a href="#s7">7 · The GPU side</a><a href="#s8">8 · Where the time goes</a>
+    <a href="#s9">9 · VRAM</a><a href="#s10">10 · Suggestions</a>
+    <a href="#s11">11 · Limits and open questions</a><a href="#sa">Appendix</a>
+  </nav>
+</header>
+
+<h2 id="s1">1 · Summary</h2>
+<ol class="summary">
+  <li><b>The layer is limited by a chain of waiting threads on the CPU, not by the GPU and not by memory tracking.</b> The GPU is busy 12% of the time (Nsight, on the VM) and about half of the frame at best on the home PC (the layer's own clock line). In the layer's sampling profile the submitting threads are on a processor only 23% of the time and wait 72% of it; the title's submit thread sleeps waiting for work from its producer threads.</li>
+  <li><b>Page-by-page memory tracking is a small cost on the home PC:</b> about 5 ms of a 100 ms frame, kernel code about 11% of CPU samples. Replacing it with exact notifications is still the point of the new memory model, but it will not move the frame rate by itself. The 59–66% kernel share seen on the VM is a property of the VM.</li>
+  <li><b>The game's write paths are mapped and measured.</b> There is no single "CPU wrote X..Y" signal; there are four paths, each with its own choke point. Frame start and end are exact barriers; DirectStorage enqueue gives exact ranges for 88% of the bytes written into the 16 GiB streaming view. Five static-analysis claims turned out wrong when measured (section 6.3).</li>
+  <li><b>Slimming the code base cost nothing measurable.</b> A/B runs show no regression, but this PC swings between about 11 and 13 fps from run to run whichever build runs.</li>
+  <li><b>Act on first:</b> the launcher sets <code>TEXTURE_DROP_MIPS=1</code> but my harness ran with <code>0</code>, and a 2 GiB texture floor keeps the card over its VRAM budget (section 9).</li>
+  <li><b>Next for the memory model:</b> a coverage test comparing the ranges the hooks announce with what the write watch finds written, per path.</li>
+</ol>
+
+<h2 id="s2">2 · Background and goal</h2>
+<p>The project runs the Xbox Series build of a large AAA title (an unmodified 120,181,760-byte executable) on PC Direct3D 12 through a compatibility layer written in Rust. The layer emulates the console OS, the GPU, and a <b>unified memory</b> the game assumes: the CPU and GPU share addresses, but a PC has system memory and card memory. The layer's main cost has been mirroring title memory to the card every frame by watching which pages the CPU wrote.</p>
+<table>
+  <tr><th>Item</th><th>Value</th></tr>
+  <tr><td>Our tree before the fork review</td><td>about 12.4 fps / 80 ms a frame, CPU bound</td></tr>
+  <tr><td>The fork (BvtterFvcker, "VIcious Scarlett")</td><td>14.0 fps / 71 ms, same session</td></tr>
+  <tr><td>Realistic target on this PC</td><td>15.5–17 fps (30 fps not reachable on this card)</td></tr>
+  <tr><td>Decision</td><td>keep our tree as trunk; rebuild the memory model as a page ledger around exact notifications</td></tr>
+</table>
+
+<h2 id="s3">3 · Repository work</h2>
+<h3>3.1 The merge and the registry</h3>
+<p>A new repository, <code>VIcious-arskellius</code>, was seeded from our tree, with code from the fork brought across through a tiered audit (keep, quarantine, delete). Every deletion has a row in <code>docs/DELETED.md</code>. A <b>switch registry</b> lists every <code>VICTORY_*</code> environment name with a class and a flag for whether it changes shader output; <code>cargo xtask policy</code> fails on any unregistered or stale name.</p>
+
+<h3>3.2 Slimming batches</h3>
+<table>
+  <tr><th>Batch</th><th>What went</th><th>Result</th></tr>
+  <tr><td>1, 2</td><td>dead modules (<code>ahead.rs</code>, <code>spread.rs</code>, <code>audio/capture.rs</code>, <code>KNOWN_BUILDS</code>), async-submit switches</td><td>parity</td></tr>
+  <tr><td>3A–3C</td><td>about 35 switches end to end, plus one bug fix (<code>ROOT_SRV_DIRECT</code>)</td><td>gates green, 12.5 fps / 80 ms</td></tr>
+  <tr><td>4A–4C</td><td>agents were cautious: 7 deleted, 12 frozen of 225 legacy entries</td><td>197 legacy entries left</td></tr>
+</table>
+<p>Each batch passed clippy (default and all-features), the full test suite, the policy check, and a hands-off parity run.</p>
+
+<h3>3.3 The A/B result: this PC is bimodal</h3>
+<figure>
+<svg viewBox="0 0 760 250" role="img" aria-label="Run-to-run fps for batch 3 and batch 4 builds">
+  <line x1="60" y1="190" x2="720" y2="190" stroke="var(--line)"/>
+  <!-- scale: 10..14 fps -> x 60..720 : 165 px per fps -->
+  <g class="m" font-size="12">
+    <text x="60" y="210" text-anchor="middle">10</text><text x="225" y="210" text-anchor="middle">11</text>
+    <text x="390" y="210" text-anchor="middle">12</text><text x="555" y="210" text-anchor="middle">13</text>
+    <text x="720" y="210" text-anchor="middle">14 fps</text>
+  </g>
+  <g stroke="var(--line)" stroke-dasharray="3 4"><line x1="225" y1="40" x2="225" y2="190"/><line x1="390" y1="40" x2="390" y2="190"/><line x1="555" y1="40" x2="555" y2="190"/></g>
+  <text x="60" y="68" font-size="13" font-weight="600">Batch 3</text>
+  <text x="60" y="128" font-size="13" font-weight="600">Batch 4</text>
+  <text x="60" y="168" class="m" font-size="12">lock hand-off test shown in the table below</text>
+  <!-- batch 3: 12.5, 11.1, 10.7, 11.1 -->
+  <g fill="var(--c1)"><circle cx="472" cy="72" r="7"/><circle cx="240" cy="72" r="7"/><circle cx="174" cy="72" r="7"/><circle cx="250" cy="82" r="7"/></g>
+  <!-- batch 4: 11.1, 13.0, 13.2, 10.9 -->
+  <g fill="var(--c2)"><circle cx="240" cy="132" r="7"/><circle cx="555" cy="132" r="7"/><circle cx="588" cy="132" r="7"/><circle cx="207" cy="132" r="7"/></g>
+  <rect x="230" y="30" width="38" height="140" fill="var(--c6)" opacity=".10"/><rect x="545" y="30" width="55" height="140" fill="var(--c6)" opacity=".10"/>
+  <text x="249" y="24" class="m" font-size="11" text-anchor="middle">mode ~11</text>
+  <text x="572" y="24" class="m" font-size="11" text-anchor="middle">mode ~13</text>
+</svg>
+<figcaption>Median fps of each 7-minute run in the world. Batch 3: 12.5, 11.1, 10.7, 11.1. Batch 4: 11.1, 13.0, 13.2, 10.9. Swapping folders and file names did not move the numbers. <em>Inference:</em> the render thread lands on a performance or an efficiency core.</figcaption>
+</figure>
+<table>
+  <tr><th>Build</th><th class="n">Runs (fps)</th><th class="n">Mean</th></tr>
+  <tr><td>batch 3 / batch 4</td><td class="n">12.5, 11.1, 10.7, 11.1 / 11.1, 13.0, 13.2, 10.9</td><td class="n">11.4 / 12.1</td></tr>
+  <tr><td>lock test: baseline / lock hand-off</td><td class="n">11.5, 12.9, 11.4 / 11.4, 11.5, 12.9</td><td class="n">11.9 / 11.9</td></tr>
+</table>
+<div class="callout warn"><b class="t">Rule of thumb</b>Use 3 or more runs per configuration on this PC, and treat gaps under 2 fps as noise.</div>
+
+<h3>3.4 Tried and dropped</h3>
+<p><code>queue::release_held(false)</code> holds one global mutex across all its work, and the profile showed the title's thread waiting about 30 ms a frame on it. A non-blocking hand-off (try-lock plus a pending flag) gave identical results in 3+3 runs, because the waiting thread was blocked behind work that stays on the critical path anyway. It was reverted and never committed.</p>
+
+<h3>3.5 Infrastructure notes</h3>
+<ul>
+  <li>Forgejo (LXC 135 on Proxmox node04) is reachable over Tailscale; Tailscale is now on all four nodes and in the container.</li>
+  <li>The Proxmox cluster splits into pairs after reboots even though the network is healthy; the cause was not found.</li>
+  <li>The cloud VM was being stopped by a Windows 15-minute sleep timer (fixed). It is stopped now; the reservation is deleted.</li>
+</ul>
+
+<h2 id="s4">4 · Method</h2>
+<table>
+  <tr><th>Evidence</th><th>Tool</th><th>Where</th></tr>
+  <tr><td>Static analysis of the executable (359,227 functions)</td><td>Ghidra 12.1 headless; four read-only helper agents per round, four rounds</td><td>VM</td></tr>
+  <tr><td>Hit counts and registers on engine addresses</td><td>the layer's software breakpoints; new count-only mode and two new switches</td><td>VM</td></tr>
+  <tr><td>GPU timeline</td><td>Nsight Graphics GPU Trace (6 captures); Nsight Systems (660 s)</td><td>VM</td></tr>
+  <tr><td>CPU time by function</td><td>ETW sampling; the layer's own sampling profiler; per-thread user/kernel counters</td><td>home PC</td></tr>
+  <tr><td>VRAM breakdown</td><td>the memory census and the layer's memory lines</td><td>home PC</td></tr>
+</table>
+<p>The VM is not a benchmark: slower cores, and the title runs at 0.7 fps there. Counts <b>per title frame</b> transfer; rates per second do not. Every count was normalised by the layer's frame log (the frame start and end hooks hit 512 times each against 510 frames: ratio 1.004).</p>
+
+<h2 id="s5">5 · Static analysis of the executable</h2>
+<ul>
+  <li><b>T1, full analysis:</b> 82 minutes, 7.2 GB peak, 359,227 functions and 22.99 M instructions (the brief expected about 299,000; the excess was not investigated).</li>
+  <li><b>T3, the target question</b> (four rounds): where the engine puts GPU-visible data and what tells us the CPU wrote it. Conclusion: <i>no single exact signal exists; four write paths, each with its own choke point.</i></li>
+</ul>
+
+<figure>
+<svg viewBox="0 0 760 330" role="img" aria-label="The four CPU write paths and their signals">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+  <rect class="box" x="20" y="20" width="150" height="290" rx="8"/>
+  <text x="95" y="48" text-anchor="middle" font-weight="700" font-size="14">CPU writes</text>
+  <text x="95" y="68" text-anchor="middle" class="m" font-size="11">title threads</text>
+
+  <g font-size="12.5">
+    <rect class="box" x="250" y="22" width="300" height="62" rx="6"/>
+    <text x="262" y="42" font-weight="700">1 · Lock / unlock buffers</text>
+    <text x="262" y="60" class="m">window open/close only; 78 locks, 343 unlocks a frame</text>
+    <text x="262" y="75" class="m">3.4% of unlocks have no earlier open</text>
+
+    <rect class="box" x="250" y="96" width="300" height="62" rx="6"/>
+    <text x="262" y="116" font-weight="700">2 · UpdateBuffer  1452dd400</text>
+    <text x="262" y="134" class="m">exact offset and size; 36 a frame</text>
+    <text x="262" y="149" class="m">one upload pool</text>
+
+    <rect class="box" x="250" y="170" width="300" height="62" rx="6"/>
+    <text x="262" y="190" font-weight="700">3 · Per-draw arena (5 segments)</text>
+    <text x="262" y="208" class="m">bump allocators 6–15 k a frame (too hot to hook)</text>
+    <text x="262" y="223" class="m">CLWB flush 1,570 a frame: exact, arena only</text>
+
+    <rect class="box" x="250" y="244" width="300" height="66" rx="6"/>
+    <text x="262" y="264" font-weight="700">4 · Streaming pool via DirectStorage</text>
+    <text x="262" y="282" class="m">enqueue 36 a frame, exact range before the write</text>
+    <text x="262" y="297" class="m">bypass: 0.55 sync reads a frame (128 KiB)</text>
+  </g>
+  <g stroke="var(--muted)" stroke-width="1.4" marker-end="url(#ar)">
+    <line x1="170" y1="150" x2="250" y2="55"/><line x1="170" y1="160" x2="250" y2="127"/>
+    <line x1="170" y1="175" x2="250" y2="200"/><line x1="170" y1="190" x2="250" y2="277"/>
+  </g>
+  <g>
+    <rect x="590" y="22" width="150" height="288" rx="8" fill="none" stroke="var(--line)" stroke-dasharray="4 4"/>
+    <text x="665" y="48" text-anchor="middle" font-weight="700" font-size="13">Frame barriers</text>
+    <text x="665" y="72" text-anchor="middle" class="m" font-size="11.5">start  140511b10</text>
+    <text x="665" y="90" text-anchor="middle" class="m" font-size="11.5">1.004 / frame</text>
+    <text x="665" y="124" text-anchor="middle" class="m" font-size="11.5">submit funnel</text>
+    <text x="665" y="142" text-anchor="middle" class="m" font-size="11.5">1401f6330 · 25 / frame</text>
+    <text x="665" y="176" text-anchor="middle" class="m" font-size="11.5">end  142474740</text>
+    <text x="665" y="194" text-anchor="middle" class="m" font-size="11.5">1.004 / frame</text>
+    <text x="665" y="236" text-anchor="middle" class="m" font-size="11.5">"everything written</text>
+    <text x="665" y="252" text-anchor="middle" class="m" font-size="11.5">so far is final"</text>
+  </g>
+</svg>
+<figcaption>The four write paths and what can observe each. The barriers on the right say "final", not "what".</figcaption>
+</figure>
+
+<h2 id="s6">6 · Dynamic traces on the VM</h2>
+<h3>6.1 Hook cost</h3>
+<table>
+  <tr><th>Run</th><th>Hooks</th><th class="n">fps</th><th class="n">ms / frame</th><th class="n">vs baseline</th></tr>
+  <tr><td>A0</td><td>none</td><td class="n">0.70</td><td class="n">1477</td><td class="n"></td></tr>
+  <tr><td>A1</td><td>10 low-rate addresses</td><td class="n">0.70</td><td class="n">1513</td><td class="n">+2.4%</td></tr>
+  <tr><td>A2</td><td>4 medium (≈3.7 k hits/s)</td><td class="n">0.70</td><td class="n">1494</td><td class="n">+1.2%</td></tr>
+  <tr><td>A3</td><td>6 hot (≈13 k hits/s)</td><td class="n">0.70</td><td class="n">1516</td><td class="n">+2.6%</td></tr>
+</table>
+<p>At a real frame rate the hot hooks would fire 100–250 thousand times a second. Software breakpoints are for measuring only; the production tracker needs inline detours.</p>
+
+<h3>6.2 How often each thing fires</h3>
+<figure>
+<svg viewBox="0 0 760 420" role="img" aria-label="Hits per title frame on a log scale">
+  <g class="m" font-size="11" text-anchor="middle">
+    <text x="300" y="404">0.1</text><text x="380" y="404">1</text><text x="460" y="404">10</text><text x="540" y="404">100</text><text x="620" y="404">1,000</text><text x="700" y="404">10,000</text>
+  </g>
+  <g stroke="var(--line)"><line x1="300" y1="14" x2="300" y2="392"/><line x1="380" y1="14" x2="380" y2="392"/><line x1="460" y1="14" x2="460" y2="392"/><line x1="540" y1="14" x2="540" y2="392"/><line x1="620" y1="14" x2="620" y2="392"/><line x1="700" y1="14" x2="700" y2="392"/></g>
+  <!-- bar x end = 380 + 80*log10(v) ; start at x=260 for <0.1 -->
+  <g font-size="12">
+    <text x="250" y="30" text-anchor="end">frame start / end</text><rect x="260" y="20" width="121" height="14" fill="var(--c3)"/>
+    <text x="250" y="56" text-anchor="end">sync-read bypass</text><rect x="260" y="46" width="98" height="14" fill="var(--c2)"/>
+    <text x="250" y="82" text-anchor="end">second retire site (dead)</text><rect x="260" y="72" width="3" height="14" fill="var(--c6)"/>
+    <text x="250" y="108" text-anchor="end">replay</text><rect x="260" y="98" width="216" height="14" fill="var(--c1)"/>
+    <text x="250" y="134" text-anchor="end">submit funnel</text><rect x="260" y="124" width="232" height="14" fill="var(--c3)"/>
+    <text x="250" y="160" text-anchor="end">DirectStorage enqueue</text><rect x="260" y="150" width="245" height="14" fill="var(--c1)"/>
+    <text x="250" y="186" text-anchor="end">UpdateBuffer</text><rect x="260" y="176" width="245" height="14" fill="var(--c1)"/>
+    <text x="250" y="212" text-anchor="end">lock</text><rect x="260" y="202" width="271" height="14" fill="var(--c5)"/>
+    <text x="250" y="238" text-anchor="end">chunk retire (96% empty)</text><rect x="260" y="228" width="305" height="14" fill="var(--c5)"/>
+    <text x="250" y="264" text-anchor="end">unlock / relock</text><rect x="260" y="254" width="323" height="14" fill="var(--c5)"/>
+    <text x="250" y="290" text-anchor="end">CLWB range flush</text><rect x="260" y="280" width="376" height="14" fill="var(--c4)"/>
+    <text x="250" y="316" text-anchor="end">per-context upload alloc.</text><rect x="260" y="306" width="422" height="14" fill="var(--c4)"/>
+    <text x="250" y="342" text-anchor="end">arena bump allocator A</text><rect x="260" y="332" width="454" height="14" fill="var(--c4)"/>
+  </g>
+</svg>
+<figcaption>Hits per title frame, log scale. Green: barriers. Blue: exact-range signals. Gold: window-style signals. Purple: too hot to hook with breakpoints. Orange: bypass.</figcaption>
+</figure>
+<table>
+  <tr><th>Address</th><th>What</th><th class="n">Per frame</th><th>Note</th></tr>
+  <tr><td><code>140511b10</code></td><td>frame start</td><td class="n">1.004</td><td>one thread (main/update)</td></tr>
+  <tr><td><code>142474740</code></td><td>frame end</td><td class="n">1.004</td><td>token never −1 in 143 frames</td></tr>
+  <tr><td><code>1401f6330</code></td><td>submit funnel</td><td class="n">24.9</td><td>median 25 (21–37)</td></tr>
+  <tr><td><code>1424749d0</code></td><td>list "chunk retire"</td><td class="n">203</td><td>96% empty; about 62 real records</td></tr>
+  <tr><td><code>1401941b0</code></td><td>DirectStorage enqueue</td><td class="n">36</td><td>bursty: median 2 per 5 s, max 2,461</td></tr>
+  <tr><td><code>140313fc0</code></td><td>sync-read bypass</td><td class="n">0.55</td><td>128 KiB reads, 68% into the CPU view</td></tr>
+  <tr><td><code>1452dd400</code></td><td>UpdateBuffer</td><td class="n">36.4</td><td>exact size and offset</td></tr>
+  <tr><td><code>144e4b670</code></td><td>CLWB flush</td><td class="n">1,570</td><td>all inside the arena, median 92 B</td></tr>
+</table>
+
+<h3>6.3 Where the static analysis was wrong</h3>
+<table>
+  <tr><th>Claim from static analysis</th><th>Measured</th></tr>
+  <tr><td>Chunk retire is exact and rare</td><td><span class="tag no">wrong</span> 203 a frame, 96% empty calls from one site; the records are 64-byte bookkeeping nodes, not 256 KiB arena chunks; no cursor is passed</td></tr>
+  <tr><td>Sync-read bypass is rare or zero</td><td><span class="tag no">wrong</span> 0.55 a frame; 128 KiB synchronous reads, 68% into the streaming CPU view, invisible to every DirectStorage signal</td></tr>
+  <tr><td>Every lock has an unlock</td><td><span class="tag no">wrong both ways</span> 3.4% of unlocks have no earlier open; 5.5% close another thread's window</td></tr>
+  <tr><td>Submit funnel about 58 a frame</td><td><span class="tag no">wrong</span> about 25</td></tr>
+  <tr><td>Frame start / end fire once per frame</td><td><span class="tag ok">holds</span> 1.004 each</td></tr>
+  <tr><td>Texture init is mostly a loading cost</td><td><span class="tag ok">holds</span> 0 in the world window</td></tr>
+</table>
+
+<h3>6.4 What covers what</h3>
+<ul>
+  <li><b>DirectStorage enqueue:</b> 98% of the 3,768 enqueues and 87.9% of bytes land in the streaming views, at a finer granularity than 64 KiB. The scatter variant (<code>140193ff0</code>) was not hooked, so the real share is probably higher.</li>
+  <li><b>CLWB flush:</b> all 4,000 sampled flushes lie in the 185 MiB arena reservation. It is an exact signal for arena writes and covers nothing else.</li>
+  <li><b>Census, per frame copied up:</b> placed pack (1,477 MiB) about 24–30 MB; heap (0,2) about 20 MB; streaming GPU view about 22 MB plain plus 4.5 upload. The census cannot tell dirty from untouched, so these are tracker costs, not proof of CPU writes.</li>
+</ul>
+<div class="callout"><b class="t">Not covered by any known hook</b>Persistent views with no end signal; texture creation with initial data; the upscaler's own ring buffer; writers into the 1.25 GiB write-combined heap and into held lock windows; 57 unmatched unlock windows; the scatter DirectStorage variant.</div>
+
+<h2 id="s7">7 · The GPU side</h2>
+<figure>
+<svg viewBox="0 0 760 150" role="img" aria-label="GPU busy share per frame">
+  <text x="20" y="28" font-size="13" font-weight="600">One frame (≈1,045 ms on the VM)</text>
+  <rect x="20" y="40" width="720" height="30" fill="var(--code)" stroke="var(--line)"/>
+  <rect x="20" y="40" width="90" height="30" fill="var(--c1)"/>
+  <text x="115" y="60" font-size="12" class="m">GPU busy 12.5%</text>
+  <text x="20" y="100" font-size="13" font-weight="600">GPU graphics engine active (5 GPU Trace captures)</text>
+  <rect x="20" y="110" width="720" height="22" fill="var(--code)" stroke="var(--line)"/>
+  <rect x="20" y="110" width="55" height="22" fill="var(--c3)"/>
+  <text x="85" y="126" font-size="12" class="m">4.3 – 9.8%, median 7.7%</text>
+</svg>
+<figcaption>The L4 is idle about 88% of every frame; 1,144 idle gaps are longer than 100 ms. The L4 is faster than a 3050, but the home PC's own clock line also says the card is not the limit.</figcaption>
+</figure>
+<table>
+  <tr><th>Measure</th><th>Value</th></tr>
+  <tr><td>Title lists per frame (GPU)</td><td>134–152 ms across about 164 instances; 3–9 lists over 5 ms</td></tr>
+  <tr><td>The layer's compare and hash passes</td><td>about 5 ms + 2.5 ms a frame after warm-up (64–74 ms in the first two captures)</td></tr>
+  <tr><td>D3D12 calls per present</td><td>about 4,150 Dispatch, 1,270 CopyBufferRegion, 270 CopyTextureRegion, 71 ExecuteCommandLists</td></tr>
+  <tr><td>The presenting/submitting thread</td><td>waits in OS calls 45% of the time</td></tr>
+</table>
+<p>Six GPU Trace captures were taken, not eight: the CLI cannot space captures within one launch. Nsight itself adds overhead (1.0–1.7 s a frame against 1.5 s without it).</p>
+
+<h2 id="s8">8 · Where the time goes</h2>
+<h3>8.1 Home PC: CPU samples of the process, world only</h3>
+<figure>
+<svg viewBox="0 0 760 270" role="img" aria-label="Share of CPU samples by module">
+  <g font-size="12.5">
+    <text x="180" y="32" text-anchor="end">victory.exe (the layer)</text><rect x="190" y="18" width="422" height="20" fill="var(--c1)"/><text x="620" y="33" class="m">42.2%</text>
+    <text x="180" y="66" text-anchor="end">title image</text><rect x="190" y="52" width="263" height="20" fill="var(--c2)"/><text x="461" y="67" class="m">26.3%</text>
+    <text x="180" y="100" text-anchor="end">kernel (ntoskrnl)</text><rect x="190" y="86" width="105" height="20" fill="var(--c4)"/><text x="303" y="101" class="m">10.5%</text>
+    <text x="180" y="134" text-anchor="end">NVIDIA user-mode driver</text><rect x="190" y="120" width="66" height="20" fill="var(--c5)"/><text x="264" y="135" class="m">6.6%</text>
+    <text x="180" y="168" text-anchor="end">ntdll</text><rect x="190" y="154" width="65" height="20" fill="var(--c6)"/><text x="263" y="169" class="m">6.5%</text>
+    <text x="180" y="202" text-anchor="end">D3D12 runtime</text><rect x="190" y="188" width="39" height="20" fill="var(--c3)"/><text x="237" y="203" class="m">3.9%</text>
+    <text x="180" y="236" text-anchor="end">other</text><rect x="190" y="222" width="39" height="20" fill="var(--c6)" opacity=".6"/><text x="237" y="237" class="m">3.9%</text>
+  </g>
+</svg>
+<figcaption>Steady-world CPU samples (ETW, 7-minute run). NVIDIA's in-process shader compiler took 17% of the <i>whole</i> run but none of the steady world: it is a loading cost.</figcaption>
+</figure>
+
+<h3>8.2 Kernel time: home PC against VM</h3>
+<figure>
+<svg viewBox="0 0 760 220" role="img" aria-label="Kernel share and kernel seconds per frame, home PC against VM">
+  <text x="20" y="26" font-size="13" font-weight="600">Kernel share of process CPU time</text>
+  <rect x="20" y="36" width="680" height="24" fill="var(--code)" stroke="var(--line)"/>
+  <rect x="20" y="36" width="95" height="24" fill="var(--c1)"/><text x="125" y="53" font-size="12" class="m">home PC 14%</text>
+  <rect x="20" y="70" width="680" height="24" fill="var(--code)" stroke="var(--line)"/>
+  <rect x="20" y="70" width="402" height="24" fill="var(--c2)"/><text x="432" y="87" font-size="12" class="m">VM 59% (A0)</text>
+  <text x="20" y="128" font-size="13" font-weight="600">Kernel seconds per frame</text>
+  <rect x="20" y="138" width="680" height="24" fill="var(--code)" stroke="var(--line)"/>
+  <rect x="20" y="138" width="20" height="24" fill="var(--c1)"/><text x="50" y="155" font-size="12" class="m">home PC 0.11 s</text>
+  <rect x="20" y="172" width="680" height="24" fill="var(--code)" stroke="var(--line)"/>
+  <rect x="20" y="172" width="680" height="24" fill="var(--c2)"/><text x="30" y="189" font-size="12" style="fill:#fff">VM 3.8 s · about 30 times more</text>
+</svg>
+<figcaption>A frame is 95 ms on the home PC and 1,480 ms on the VM. VBS, the power plan and page-fault volume were checked and excluded; <em>inference:</em> hypervisor and page-table cost on memory calls.</figcaption>
+</figure>
+
+<h3>8.3 The layer's own sampling profile</h3>
+<p>Diagnostics build, 104.7 ms frame (the profiler itself costs about 19% of a core).</p>
+<table>
+  <tr><th>Role</th><th class="n">Threads</th><th class="n">ms a frame</th><th class="n">On a processor</th><th class="n">Waiting</th></tr>
+  <tr><td>Submitting</td><td class="n">2</td><td class="n">209</td><td class="n">23%</td><td class="n">72%</td></tr>
+  <tr><td>Recording</td><td class="n">5</td><td class="n">457</td><td class="n">25%</td><td class="n">66%</td></tr>
+  <tr><td>Wide workers</td><td class="n">2</td><td class="n">173</td><td class="n">7%</td><td class="n">92%</td></tr>
+  <tr><td>Pipeline workers</td><td class="n">8</td><td class="n">838</td><td class="n">5%</td><td class="n">93%</td></tr>
+  <tr><td>Title main</td><td class="n">1</td><td class="n">105</td><td class="n">2%</td><td class="n">97%</td></tr>
+</table>
+<p>What the submitting role waits on, per frame: an idle helper's condition variable 71 ms, <code>queue::lock</code> 30 ms, a title event 25 ms, sleep in the frame wait 7.7 ms, logging locks 5.6 ms. Memory tracking on this thread is small: write-watch 2.7 ms, page-protection 2.7 ms, hashing 3.8 ms.</p>
+
+<h3>8.4 What the 25 ms event wait is</h3>
+<div class="callout good"><b class="t">Answer (static analysis, helper-checked)</b>The title's submit thread is <b>idle, waiting for the next batch from its producers</b>. It blocks on the submit ring's "entries available" counter, which only the submit funnel increments, called from the render thread, the five recording threads and present. It is not a GPU, fence or queue wait. The frame gate is a different wait (a present-token wait). Confidence: high on the object and signaller, medium on this being the only such wait.</div>
+
+<figure>
+<svg viewBox="0 0 760 250" role="img" aria-label="The chain of waiting threads in a frame">
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+  <g font-size="12.5" text-anchor="middle">
+    <rect class="box" x="14" y="86" width="104" height="58" rx="6"/><text x="66" y="110" font-weight="700">Title main</text><text x="66" y="128" class="m" font-size="11">2% on CPU</text>
+    <rect class="box" x="150" y="40" width="138" height="58" rx="6"/><text x="219" y="64" font-weight="700">Recording ×5</text><text x="219" y="82" class="m" font-size="11">25% on CPU</text>
+    <rect class="box" x="150" y="132" width="138" height="58" rx="6"/><text x="219" y="156" font-weight="700">Render thread</text><text x="219" y="174" class="m" font-size="11">calls present and funnel</text>
+    <rect class="box" x="322" y="86" width="116" height="58" rx="6"/><text x="380" y="110" font-weight="700">Submit ring</text><text x="380" y="128" class="m" font-size="11">26 entries a frame</text>
+    <rect class="box" x="472" y="86" width="132" height="58" rx="6"/><text x="538" y="110" font-weight="700">Submit thread</text><text x="538" y="128" class="m" font-size="11">idle ~25 ms for work</text>
+    <rect class="box" x="634" y="86" width="112" height="58" rx="6"/><text x="690" y="110" font-weight="700">GPU queues</text><text x="690" y="128" class="m" font-size="11">idle ~88%</text>
+  </g>
+  <g stroke="var(--muted)" stroke-width="1.4" marker-end="url(#ar2)">
+    <line x1="118" y1="104" x2="150" y2="76"/><line x1="118" y1="126" x2="150" y2="154"/>
+    <line x1="288" y1="72" x2="322" y2="104"/><line x1="288" y1="160" x2="322" y2="126"/>
+    <line x1="438" y1="115" x2="472" y2="115"/><line x1="604" y1="115" x2="634" y2="115"/>
+  </g>
+  <rect x="150" y="204" width="456" height="30" rx="6" fill="none" stroke="var(--warn)" stroke-dasharray="5 4"/>
+  <text x="378" y="224" text-anchor="middle" font-size="12" style="fill:var(--warn)">frame gate: present-token wait (144fb0a50), paces the loop</text>
+</svg>
+<figcaption>The consumer waits for producers. Removing the lock wait on the submit side changed nothing, which fits this picture. <em>Open:</em> nearly every thread is mostly waiting, so the sampling profile cannot name the single critical thread.</figcaption>
+</figure>
+
+<h2 id="s9">9 · VRAM: what holds it and what could be traded</h2>
+<div class="callout bad"><b class="t">Check first</b>The owner's launcher sets <code>VICTORY_TEXTURE_DROP_MIPS = '1'</code>. My harness copies (<code>head.ps1</code> and the VM's <code>settings.ps1</code>) set <code>'0'</code>, and the log confirms <code>less=0</code>. All numbers in this report are consistent with each other, but every home-PC run so far was in the <code>0</code> configuration.</div>
+<div class="callout warn"><b class="t">A 2 GiB floor pins texture memory</b><code>room()</code> (<code>resource.rs:1545</code>) answers "yes" without looking at the budget while filled textures plus tiles stay under 2 GiB. Here they sit at 1,880 + 206 = 2,086 MB for the whole run, which keeps the process over its budget.</div>
+
+<figure>
+<svg viewBox="0 0 760 170" role="img" aria-label="VRAM in use by class">
+  <text x="20" y="24" font-size="13" font-weight="600">5,129 MB in use, budget about 4,987 MB</text>
+  <!-- scale 5129 MB = 720 px => 0.1404 px/MB -->
+  <rect x="20"  y="36" width="264" height="34" fill="var(--c1)"/><!-- 1880 -->
+  <rect x="284" y="36" width="36"  height="34" fill="var(--c3)"/><!-- 256 -->
+  <rect x="320" y="36" width="138" height="34" fill="var(--c2)"/><!-- 985 -->
+  <rect x="458" y="36" width="125" height="34" fill="var(--c4)"/><!-- 887 -->
+  <rect x="583" y="36" width="67"  height="34" fill="var(--c5)"/><!-- 476 -->
+  <rect x="650" y="36" width="90"  height="34" fill="var(--c6)"/><!-- 643 -->
+  <line x1="700" y1="30" x2="700" y2="76" stroke="var(--bad)" stroke-width="2" stroke-dasharray="3 3"/>
+  <text x="700" y="94" text-anchor="middle" font-size="11" style="fill:var(--bad)">budget</text>
+  <g font-size="12">
+    <rect x="20" y="108" width="12" height="12" fill="var(--c1)"/><text x="38" y="118">title textures 1,880</text>
+    <rect x="190" y="108" width="12" height="12" fill="var(--c3)"/><text x="208" y="118">tile heaps 256</text>
+    <rect x="330" y="108" width="12" height="12" fill="var(--c2)"/><text x="348" y="118">targets, host textures 985</text>
+    <rect x="530" y="108" width="12" height="12" fill="var(--c4)"/><text x="548" y="118">buffer copies 887</text>
+    <rect x="20" y="136" width="12" height="12" fill="var(--c5)"/><text x="38" y="146">windows 476</text>
+    <rect x="190" y="136" width="12" height="12" fill="var(--c6)"/><text x="208" y="146">not counted (descriptors, pipelines, driver) ≈643</text>
+  </g>
+</svg>
+<figcaption>VRAM by class (MB), from the last census line. 8,260 more textures are waiting for room; 6,624 buffer copies of 64 KiB and up were refused.</figcaption>
+</figure>
+<p>System-memory side: 3,749 MB of host copies the card reads over PCIe. The layer moves about 110 MB a frame over PCIe (about 1.2 GB/s at 10.6 fps). A 3050's PCIe 4.0 x8 link has about 10 times headroom, but shaders reading system memory are bound by round-trip time, not bandwidth (one skinning group took 1.8 ms; about 12 µs per dependent load).</p>
+
+<h3>Ranked options</h3>
+<p class="sans" style="font-size:.9rem;color:var(--muted)">From a read-only adviser. I checked the cited code locations (below); the freed-MB estimates are the adviser's and not re-checked.</p>
+<table>
+  <tr><th>#</th><th>Option</th><th>VRAM freed</th><th>Frame cost</th><th>Risk</th></tr>
+  <tr><td>1</td><td>Mip dropping back on (<code>TEXTURE_DROP_MIPS=1</code>, the launcher's value)</td><td>≈400–600 MB</td><td>none measured earlier</td><td><span class="tag ok">low</span></td></tr>
+  <tr><td>2</td><td>Scale the 2 GiB texture floor to the budget (port the fork's <code>texture_floor_bytes</code>)</td><td>≈150–320 MB</td><td>none on CPU</td><td><span class="tag ok">low</span></td></tr>
+  <tr><td>3</td><td>Residency priorities (port the fork's <code>residency_low</code>)</td><td>0 directly; steers 140–320 MB of overflow</td><td>one call per creation</td><td><span class="tag mid">low–medium</span></td></tr>
+  <tr><td>4</td><td>Hand back tile memory of unmapped levels</td><td>≤206 MB now</td><td><code>UpdateTileMappings</code> ≈63 µs a call</td><td><span class="tag mid">medium</span></td></tr>
+  <tr><td>5</td><td>Drop the largest level of tiled textures when tight</td><td>up to 75% of tiled bytes</td><td>as 4</td><td><span class="tag no">medium–high</span></td></tr>
+  <tr><td>6</td><td>Fewer windows on the card (512 → 256 MB)</td><td>≤220 MB</td><td>≈ +4 ms card time</td><td><span class="tag ok">low</span></td></tr>
+  <tr><td>7</td><td>Shader-written use bits so idle resources can be released</td><td>unknown</td><td>needs retranslation</td><td><span class="tag no">high</span></td></tr>
+  <tr><td>8</td><td>Share memory between overlapping render targets</td><td>unknown</td><td></td><td><span class="tag no">high</span></td></tr>
+</table>
+<p><b>Not worth doing:</b> recomputing hashes, constant copies or before-twins (about 0.2 MB in total); depth twins (hold shader writes); <code>Evict</code> (a descriptor can still point at the evicted resource and lose the device); blocking <code>MakeResident</code> waits. The fork's residency code guards admission against system memory and never evicts VRAM.</p>
+<p class="sans" style="font-size:.88rem;color:var(--muted)"><b>Verified by me:</b> the <code>FLOOR</code> constant in <code>room()</code> at <code>resource.rs:1545</code>; <code>drop_levels</code> at <code>resource.rs:1329</code>; the fork functions <code>texture_floor_bytes</code> (<code>es-3070-compat</code> <code>resource.rs:1811</code>) and <code>residency_low</code> (<code>vicious-scarlett</code> <code>host.rs:330</code>); <code>let_go_idle</code>, <code>window_card_most</code>, <code>window_card_line</code>, <code>give_locked</code>, <code>give_back</code>; and <code>less=0</code> in the log. <b>Not verified:</b> the estimates, the 63 µs figure, and the run-211 comparison.</p>
+
+<h2 id="s10">10 · Suggestions</h2>
+<h3>A · The memory model (the page ledger)</h3>
+<p>Use exact signals where they were measured; keep the page tracker only where nothing exact exists.</p>
+<table>
+  <tr><th>Path</th><th>Signal</th><th>Evidence</th><th>What still needs the page tracker</th></tr>
+  <tr><td>Streaming views (DirectStorage)</td><td>hook <code>1401941b0</code> and <code>140193ff0</code></td><td>98% of enqueues, 88% of bytes</td><td>the sync-read bypass (cheap to hook: 0.55 a frame) and the replay path</td></tr>
+  <tr><td>Arena (per-draw data)</td><td>CLWB flushes <code>144e4b670</code></td><td>all flushes in the arena, small pieces</td><td>the bump allocators are too hot; read the cursors at the frame barrier instead (owner of the cursor still to find)</td></tr>
+  <tr><td>UpdateBuffer class</td><td><code>1452dd400</code></td><td>exact, 36 a frame</td><td>none for that class</td></tr>
+  <tr><td>Lock windows</td><td>open/close only</td><td>3.4% unmatched unlocks</td><td>not trustworthy alone</td></tr>
+  <tr><td>Placed pack, heap (0,2), persistent views, texture-creation data</td><td>none found</td><td></td><td>keep the page tracker</td></tr>
+</table>
+<div class="callout"><b class="t">The decisive test</b>Hot hooks must be inline detours, not breakpoints. Then run a <b>coverage test</b>: per frame, compare the ranges the hooks announce with the write watch's dirty pages and report the bytes the hooks missed, per path. A path can drop page tracking only when that number is near zero.</div>
+
+<h3>B · Speed</h3>
+<ol>
+  <li>Find the critical thread chain: re-record an ETW trace with context-switch and ready-thread events and compute which wake-up the render thread waits on. Sampling alone cannot say.</li>
+  <li>Cut hot-path logging and re-measure on a release build (about 13 ms a frame of <code>tracing</code> in the diagnostics profile; about 7,500 event-driven lines in 389 s).</li>
+  <li>First VRAM A/B: the launcher's real <code>DROP_MIPS=1</code>, then the floor change (3+ runs each).</li>
+</ol>
+
+<h3>C · Housekeeping</h3>
+<ul>
+  <li>Continue sorting the 197 remaining legacy switches: freeze launcher-enabled, proven valves.</li>
+  <li>Port the fork's correctness fixes (Tier A/B).</li>
+  <li>Re-run the benchmark set with the launcher's real settings.</li>
+</ul>
+
+<h2 id="s11">11 · Limits and open questions</h2>
+<ul>
+  <li>One run per VM configuration; the VM is a slow, virtualised host. Counts per frame carry over; speeds do not.</li>
+  <li>The scripted route reaches one place in the game; other areas may add shaders and different write mixes.</li>
+  <li>Static analysis is cheap to get wrong: five of its predictions failed on measurement. Treat the ledger as hypotheses until hooked.</li>
+  <li>Home benchmarks used <code>TEXTURE_DROP_MIPS=0</code>, not the launcher's <code>1</code>; the gap is unmeasured.</li>
+  <li>The census cannot tell dirty from untouched pages, and the layer's own profiler adds about 19% of a core.</li>
+  <li><b>Open:</b> what opens the 57 unmatched lock windows; which memory a retire node's list owns; the scatter DirectStorage volume; the cause of the Proxmox cluster split; the cause of the 11/13 fps bimodality.</li>
+</ul>
+
+<h2 id="sa">Appendix</h2>
+<h3>A · Address glossary (VAs, image base 0x140000000)</h3>
+<table>
+  <tr><th>VA</th><th>Meaning</th></tr>
+  <tr><td><code>140511b10</code></td><td>frame start (render hand-over)</td></tr>
+  <tr><td><code>142474740</code></td><td>frame end / present token</td></tr>
+  <tr><td><code>1401f6330</code></td><td>submit funnel (producers → ring)</td></tr>
+  <tr><td><code>142481e90</code></td><td>submit thread (ring consumer)</td></tr>
+  <tr><td><code>1401941b0</code> / <code>140193ff0</code></td><td>DirectStorage enqueue / scatter variant</td></tr>
+  <tr><td><code>140313fc0</code></td><td>synchronous file read (bypass)</td></tr>
+  <tr><td><code>145049700</code></td><td>replay of recorded DirectStorage requests</td></tr>
+  <tr><td><code>1452dd400</code></td><td>UpdateBuffer wrapper</td></tr>
+  <tr><td><code>145121550</code> / <code>145121690</code> / <code>144e8abe0</code></td><td>lock / relock / unlock</td></tr>
+  <tr><td><code>1424749d0</code> / <code>141f75eb0</code></td><td>list retire (bookkeeping) / second site (dead)</td></tr>
+  <tr><td><code>144d9d9a0</code> / <code>144e3cbf0</code></td><td>arena bump allocators</td></tr>
+  <tr><td><code>144d9f3e0</code></td><td>per-context upload allocator</td></tr>
+  <tr><td><code>144e4b670</code></td><td>CLWB range flush (arena)</td></tr>
+  <tr><td><code>144fb0a50</code></td><td>present-token wait (the frame gate)</td></tr>
+</table>
+<h3>B · Source files</h3>
+<ul>
+  <li>Reports: <code>C:\dev\gta6-fork-review.md</code>, <code>gta6-port-plan.md</code>, <code>gta6-audio-plan.md</code>, and this report (<code>gta6-analysis-report.md</code>).</li>
+  <li>VM reports: <code>C:\dev\arsk-staging\vm-reports\</code> (<code>t1</code>, <code>t2</code>, <code>t3</code>, <code>trace-a</code>, <code>trace-b</code>, <code>trace-c</code>).</li>
+  <li>Home-PC data: <code>C:\dev\handoff-tools\</code> and <code>C:\dev\arsk-staging\</code> (census and profile).</li>
+  <li>Repository: <code>C:\dev\VIcious-arskellius</code>, branch <code>claude-dev</code>; decisions in <code>PROGRESS.md</code>, <code>docs/DELETED.md</code>, <code>docs/AUDIT-M1.md</code>.</li>
+</ul>
+<p class="foot">Generated 2026-12-01. Kept local: the document describes the project's private code and the analysis of a commercial executable and is not published anywhere.</p>
+</div>
+</body>
+</html>
